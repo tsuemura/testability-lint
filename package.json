@@ -1,0 +1,60 @@
+{
+  "name": "testability-lint",
+  "version": "0.1.0",
+  "description": "Inspect a rendered page and report what an automated test cannot uniquely address — the locator ambiguity accessibility linters do not flag.",
+  "keywords": [
+    "playwright",
+    "testing",
+    "testability",
+    "accessibility",
+    "aria",
+    "locator",
+    "e2e",
+    "lint"
+  ],
+  "homepage": "https://github.com/tsuemura/testability-lint#readme",
+  "bugs": "https://github.com/tsuemura/testability-lint/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsuemura/testability-lint.git"
+  },
+  "license": "MIT",
+  "author": "Takuya Suemura",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./src/index.d.ts",
+  "files": [
+    "src",
+    "README.md",
+    "README.ja.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "playwright-core": ">=1.40"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.15.0",
+    "@playwright/test": "^1.56.0",
+    "eslint": "^9.15.0",
+    "globals": "^15.12.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3"
+  }
+}

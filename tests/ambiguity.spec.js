@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test';
 
+import { analyzeTestability } from '../src/index.js';
 import { analyze, rulesOf } from './helpers.js';
 
 test.describe('ambiguous-control', () => {
-  test('two unnamed forms make their identical submit buttons indistinguishable', async ({
-    page,
-  }) => {
+  test('two identical forms leave nothing but position to choose by', async ({ page }) => {
+    // Neither form is in the accessibility tree at all — an unnamed <form> is
+    // not exposed — and their contents are byte-identical, so no filter() can
+    // separate the buttons.
     const findings = await analyze(
       page,
       `<main>
@@ -28,7 +30,33 @@ test.describe('ambiguous-control', () => {
     expect(rulesOf(findings)).not.toContain('ambiguous-control');
   });
 
-  test('a list of rows with the same link text is ambiguous', async ({ page }) => {
+  test('a heading inside an unnamed form does not help a role-based locator', async ({ page }) => {
+    // The headings differ, but an unnamed <form> is not exposed as a role at
+    // all, so there is no getByRole scope to filter on. Only a CSS locator
+    // (locator('form')) could reach past this, which is the step away from
+    // role-based locators the rule exists to flag.
+    const findings = await analyze(
+      page,
+      `<main>
+         <form><h2>Comment</h2><button type="submit">Submit</button></form>
+         <form><h2>Attachment</h2><button type="submit">Submit</button></form>
+       </main>`,
+    );
+    expect(rulesOf(findings)).toContain('ambiguous-control');
+  });
+
+  test('aria-labelledby on the form fixes it without duplicating the heading', async ({ page }) => {
+    const findings = await analyze(
+      page,
+      `<main>
+         <form aria-labelledby="h1"><h2 id="h1">Comment</h2><button type="submit">Submit</button></form>
+         <form aria-labelledby="h2"><h2 id="h2">Attachment</h2><button type="submit">Submit</button></form>
+       </main>`,
+    );
+    expect(findings).toHaveLength(0);
+  });
+
+  test('rows carrying no identifying text are ambiguous', async ({ page }) => {
     const findings = await analyze(
       page,
       `<main><ul>
@@ -39,7 +67,31 @@ test.describe('ambiguous-control', () => {
     expect(rulesOf(findings)).toContain('ambiguous-control');
   });
 
-  test('naming each row fixes it, and the named rows are themselves clean', async ({ page }) => {
+  test('rows that show which record they are are not ambiguous', async ({ page }) => {
+    // getByRole('listitem').filter({ hasText: 'TB-1' }).getByRole('link', …)
+    // reaches this without any change to the markup.
+    const findings = await analyze(
+      page,
+      `<main><ul>
+         <li>TB-1 Login screen <a href="/1">Edit</a></li>
+         <li>TB-2 Index screen <a href="/2">Edit</a></li>
+       </ul></main>`,
+    );
+    expect(findings).toHaveLength(0);
+  });
+
+  test('table rows are named by their own cells, so they need no help', async ({ page }) => {
+    const findings = await analyze(
+      page,
+      `<main><table><tbody>
+         <tr><td>TB-1</td><td><a href="/1">Edit</a></td></tr>
+         <tr><td>TB-2</td><td><a href="/2">Edit</a></td></tr>
+       </tbody></table></main>`,
+    );
+    expect(findings).toHaveLength(0);
+  });
+
+  test('naming a row explicitly also works, and stays clean', async ({ page }) => {
     const findings = await analyze(
       page,
       `<main><ul>
@@ -47,12 +99,12 @@ test.describe('ambiguous-control', () => {
          <li aria-label="TB-2"><a href="/2">Edit</a></li>
        </ul></main>`,
     );
-    // The fix the README recommends must not trip any other rule: listitem
-    // takes its name from the author, not from its contents.
+    // listitem takes its name from the author, not from its contents, so this
+    // must not trip label-not-in-name either.
     expect(findings).toHaveLength(0);
   });
 
-  test('the same name under different named scopes is fine', async ({ page }) => {
+  test('the same name under different landmarks is fine', async ({ page }) => {
     const findings = await analyze(
       page,
       `<main>
@@ -61,6 +113,14 @@ test.describe('ambiguous-control', () => {
        </main>`,
     );
     expect(findings).toHaveLength(0);
+  });
+
+  test('unnamed landmarks that differ in content are fine too', async ({ page }) => {
+    await page.setContent(`<!doctype html><html lang="en"><body>
+      <header><a href="/">Open</a><span>Account</span></header>
+      <main><a href="/x">Open</a><span>Report</span></main>
+    </body></html>`);
+    expect(await analyzeTestability(page)).toHaveLength(0);
   });
 
   test('each colliding scope is reported separately', async ({ page }) => {
@@ -124,24 +184,29 @@ test.describe('known blind spots', () => {
   test('the contents of a closed disclosure are not in the tree, so not checked', async ({
     page,
   }) => {
-    // Open, the ambiguity is visible; closed, the children are absent from the
-    // accessibility tree entirely. Recorded here so the limit stays honest.
-    const closed = await analyze(
-      page,
+    // Two disclosures with the same summary: open, there is genuinely nothing
+    // to choose by; closed, the children are absent from the accessibility tree
+    // entirely. Recorded here so the limit stays honest.
+    const body = (open) =>
       `<main>
-         <details><summary>A</summary><a href="/1">Open</a></details>
-         <details><summary>B</summary><a href="/2">Open</a></details>
-       </main>`,
-    );
-    expect(rulesOf(closed)).not.toContain('ambiguous-control');
+         <details ${open}><summary>Menu</summary><a href="/1">Open</a></details>
+         <details ${open}><summary>Menu</summary><a href="/2">Open</a></details>
+       </main>`;
 
-    const opened = await analyze(
+    expect(rulesOf(await analyze(page, body('')))).not.toContain('ambiguous-control');
+    expect(rulesOf(await analyze(page, body('open')))).toContain('ambiguous-control');
+  });
+
+  test('text that is a prefix of another row still filters ambiguously', async ({ page }) => {
+    // hasText matches on substring, so filter({ hasText: 'TB-1' }) would match
+    // both rows. The rule sees two distinct subtrees and stays quiet.
+    const findings = await analyze(
       page,
-      `<main>
-         <details open><summary>A</summary><a href="/1">Open</a></details>
-         <details open><summary>B</summary><a href="/2">Open</a></details>
-       </main>`,
+      `<main><ul>
+         <li>TB-1 <a href="/1">Edit</a></li>
+         <li>TB-12 <a href="/2">Edit</a></li>
+       </ul></main>`,
     );
-    expect(rulesOf(opened)).toContain('ambiguous-control');
+    expect(findings).toHaveLength(0);
   });
 });

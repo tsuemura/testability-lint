@@ -21,7 +21,10 @@ First public release.
 - `RULES` — every rule name this version can report.
 - Five rules:
   - `ambiguous-control` (error) — several interactive elements share a role and name,
-    and no named ancestor tells them apart.
+    and no ancestor differs from its counterpart in name or in what it contains, so
+    only position could pick one out. Repeated names are not reported on their own:
+    rows that show which record they are stay clean, since `filter({ hasText })`
+    reaches them the same way a reader does.
   - `unnamed-control` (error) — an interactive element has no accessible name.
   - `ineffective-aria-label` (error) — an `aria-label` on a role that cannot carry a name.
   - `redundant-aria-label` (warning) — an `aria-label` repeating the text a

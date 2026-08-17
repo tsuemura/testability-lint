@@ -187,7 +187,7 @@ npm run typecheck # verifies src/index.d.ts still matches the API
 
 Every rule is exercised by rendering an HTML fragment with `setContent`, so there is no server and no application to stand up.
 
-The package ships its sources as-is — no build step, no bundler, and a hand-written `src/index.d.ts` rather than generated declarations. Part of the reason is that there is little to compile, and part is that `src/aria-label.js` is serialized into the page by `page.evaluate`: keeping it as plain authored JavaScript means the code you read is the code that runs in the browser, with no transpiler free to introduce a helper reference that would not survive the trip.
+The package ships its sources as-is — no build step, and a hand-written `src/index.d.ts` rather than generated declarations.
 
 ## License
 
